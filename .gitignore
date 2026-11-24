@@ -1,0 +1,35 @@
+# 构建产物
+build/
+out/
+[Bb]in/
+[Oo]bj/
+x64/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# 编译中间产物 / 库 / 可执行
+*.exe
+*.dll
+*.lib
+*.a
+*.o
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.iobj
+*.ipdb
+*.pch
+
+# 编辑器 / VS 临时文件
+.vs/
+*.tlog/
+*.suo
+*.user
+*.cache
+*.tmp
+*.bak
+*.dmp
+
+# 注意: 不要忽略 *.txt -- SingleFileMaker/split.txt 是构建输入

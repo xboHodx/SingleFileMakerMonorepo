@@ -1,0 +1,7 @@
+# 文本文件统一按 LF 存进仓库
+* text=auto
+
+# 以下按原始字节保存, 不做换行转换
+*.cmd -text
+*.res -text
+*.bin -text
