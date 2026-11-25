@@ -92,6 +92,16 @@ add_custom_command(TARGET SingleFileMaker POST_BUILD
 
 # 2) SingleFileMaker.exe + split.txt + version.res => SingleFileMaker111.exe
 #    cmake -E cat 输出到 OUTPUT_FILE, 二进制安全 (替代 copy /b)
+#
+#    BYPRODUCTS 告诉 CMake "这是顺带生成的文件", 这样 make/ninja clean 才会删掉它。
+#    注意: BYPRODUCTS 不支持生成器表达式, 且多配置生成器(VS)下产物在 build/<Config>/,
+#    这里只对单配置生成器(Makefiles/Ninja)声明。
+set(SFM_MERGED_EXE ${CMAKE_CURRENT_BINARY_DIR}/SingleFileMaker111.exe)
+set(SFM_MERGED_BYPRODUCTS "")
+if(NOT CMAKE_CONFIGURATION_TYPES)
+    set(SFM_MERGED_BYPRODUCTS BYPRODUCTS ${SFM_MERGED_EXE})
+endif()
+
 add_custom_command(TARGET SingleFileMaker POST_BUILD
     COMMAND ${CMAKE_COMMAND}
             -DEXE=$<TARGET_FILE:SingleFileMaker>
@@ -99,5 +109,6 @@ add_custom_command(TARGET SingleFileMaker POST_BUILD
             -DRES=${SFM_ROOT}/SingleFileMaker/version.res
             -DOUT=$<TARGET_FILE_DIR:SingleFileMaker>/SingleFileMaker111.exe
             -P ${SFM_ROOT}/cmake/append_version_res.cmake
+    ${SFM_MERGED_BYPRODUCTS}
     COMMENT "append split.txt + version.res -> SingleFileMaker111.exe"
 )
