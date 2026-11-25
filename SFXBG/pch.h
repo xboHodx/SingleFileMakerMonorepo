@@ -1,30 +1,12 @@
 #pragma once
-#define UNICODE
-#define _UNICODE
+// SFXBG 的前置头: 公共部分(win32 + STL + UNICODE)来自 common, 这里只补本项目额外的头文件。
+// MSVC 下由 CMake 的 target_precompile_headers 当作预编译头使用。
+#include "sfm_prelude.h"
 
-#include <windows.h>
-#include <string>
-#include <iostream>
-#include <fstream>
-#include <vector>
-#include <algorithm>
-#include <filesystem>
-#include <sstream>
-#include <thread>
-#include <string>
-#include <map>
-#include <compressapi.h>
-#include <chrono>
-#include <mutex>
-#include <queue>
-#include <condition_variable>
-#include <future>
-#include <functional>
-#include <stdexcept>
+// ---- 本项目额外需要 ----
+#include <compressapi.h>   // Compression API (Cabinet.dll)
 #include <shellapi.h>
 #include <shlobj.h>
 #include <wchar.h>
 #include <tlhelp32.h>
-#include <cstring>
 #include <objbase.h>
-#include <string_view>

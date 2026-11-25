@@ -1,0 +1,39 @@
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "Win64-MinGW",
+            // 指向 ~/.local/mingw-w64 里的 x86_64-w64-mingw32-g++-posix;
+            // 插件会执行它来读取内建 include 路径, windows.h 由此解析。
+            "compilerPath": "${env:HOME}/.local/mingw-w64/usr/bin/x86_64-w64-mingw32-g++-posix",
+            "intelliSenseMode": "windows-gcc-x64",
+            "cStandard": "c17",
+            "cppStandard": "c++20",
+            "defines": [
+                "UNICODE",
+                "_UNICODE",
+                "WIN32",
+                "_WIN32",
+                "_WIN64",
+                "NDEBUG"
+            ],
+            "includePath": [
+                "${workspaceFolder}/common/include",
+                "${workspaceFolder}/SFXBG",
+                "${workspaceFolder}/SingleFileMaker",
+                // 下面三条是 MinGW 自带头文件。compilerPath 生效时其实可省,
+                // 留作兜底(某些版本的插件可能查询不到带 -posix 后缀的编译器)。
+                "${env:HOME}/.local/mingw-w64/usr/x86_64-w64-mingw32/include",
+                "${env:HOME}/.local/mingw-w64/usr/lib/gcc/x86_64-w64-mingw32/13-posix/include/c++",
+                "${env:HOME}/.local/mingw-w64/usr/lib/gcc/x86_64-w64-mingw32/13-posix/include/c++/x86_64-w64-mingw32"
+            ],
+            "browse": {
+                "path": [
+                    "${workspaceFolder}",
+                    "${env:HOME}/.local/mingw-w64/usr/x86_64-w64-mingw32/include"
+                ],
+                "limitSymbolsToIncludedHeaders": true
+            }
+        }
+    ]
+}
