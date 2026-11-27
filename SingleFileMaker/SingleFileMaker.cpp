@@ -272,7 +272,7 @@ void SingleFileMaker::compressChunks(std::vector<std::wstring>& chunkFiles)
 
 	for (const auto& chunk : chunkFiles) {
 		results.emplace_back(
-			pool.submit([=]() {
+			pool.submit([this, chunk]() {
 				std::wstring compressedFile = chunk + L".cmp";
 				compressor(chunk, compressedFile, cmpAlgo);
 				})
@@ -408,13 +408,16 @@ void SingleFileMaker::spliceChunks(const std::vector<wstring>& chunkFiles, const
 {
 	LOG(L"正在合并压缩块...\r\n");
 
+	// 用固定大小的线程池并发读取, 避免每个 chunk 都起一个 std::async 线程
+	ThreadPool pool;
+
 	// 用于存储每个chunk的文件内容（异步任务）
 	std::vector<std::future<std::vector<char>>> futures;
 	futures.reserve(chunkFiles.size());
 
 	// 启动异步读取任务
 	for (const auto& chunk : chunkFiles) {
-		futures.push_back(std::async(std::launch::async, [chunk]() -> std::vector<char> {
+		futures.push_back(pool.submit([chunk]() -> std::vector<char> {
 			std::ifstream in(std::filesystem::path(chunk), std::ios::binary | std::ios::ate);
 			if (!in) {
 				LOG((L"无法打开压缩块文件: " + chunk + L"\r\n").data());

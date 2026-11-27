@@ -353,13 +353,16 @@ void SFX::decompressChunks(std::vector<wstring>& compressedChunkNames, std::vect
 
 void SFX::spliceChunks(std::vector<wstring>& decompressedChunkNames, wstring& decompressedFileName)
 {
+    // 用固定大小的线程池并发读取, 避免每个 chunk 都起一个 std::async 线程
+    ThreadPool pool;
+
     // 用于存储每个chunk的文件内容
     std::vector<std::future<std::vector<char>>> futures;
     futures.reserve(decompressedChunkNames.size());
 
     // 异步读取每个chunk文件内容
     for (auto& chunk : decompressedChunkNames) {
-        futures.push_back(std::async(std::launch::async, [chunk]() -> std::vector<char> {
+        futures.push_back(pool.submit([chunk]() -> std::vector<char> {
             ifstream in(std::filesystem::path(chunk), std::ios::binary | std::ios::ate);
             if (!in) {
                 throw std::runtime_error("Failed to open chunk file");

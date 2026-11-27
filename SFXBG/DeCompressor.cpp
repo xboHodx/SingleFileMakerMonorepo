@@ -4,8 +4,6 @@
 #include "LOG.h"
 #include "GbkAndWstring.h"
 
-static std::mutex m;
-
 // 资源处理的RAII包装器
 template<typename T, void(*Deleter)(T)>
 class AutoResource {
@@ -241,12 +239,12 @@ void DecompressFile(const std::wstring& inputFileName, const std::wstring& outpu
     // 取消删除标记
     decompressedFile.setDeleteOnClose(false);
 
-    // 输出结果
-    std::lock_guard<std::mutex> lock(m);
-    std::wcout << L"压缩文件大小: " << inputFileSize
+    // 输出结果：osyncstream 保证多线程写同一个流时整段输出不会交错
+    std::wosyncstream out(std::wcout);
+    out << L"压缩文件大小: " << inputFileSize
         << L"; 解压后大小: " << decompressedDataSize << std::endl;
-    std::wcout << L"解压缩时间(不包括I/O): " << timeDuration << L" 秒" << std::endl;
-    std::wcout << L"文件解压缩完成。" << std::endl;
+    out << L"解压缩时间(不包括I/O): " << timeDuration << L" 秒" << std::endl;
+    out << L"文件解压缩完成。" << std::endl;
 }
 
 bool decompressor(const std::wstring& inputFileName, const std::wstring& outputFileName, const int& cmpAlgo)

@@ -317,9 +317,7 @@ public:
     }
     bool pop(T& val) {
         unique_lock<mutex> lk(mtx);
-        while (q.empty() && !finished) {
-            cv.wait(lk);
-        }
+        cv.wait(lk, [this] { return !q.empty() || finished; });
         if (q.empty() && finished) return false;
         val = move(q.front());
         q.pop();
@@ -498,7 +496,7 @@ bool encryptor(const std::wstring& inputFile, const std::wstring& outputFile, co
         unsigned int threadCount = thread::hardware_concurrency();
         if (threadCount == 0) threadCount = 4;
 
-        vector<thread> workers;
+        vector<jthread> workers;
         for (unsigned int i = 0; i < threadCount; ++i) {
             workers.emplace_back(EncryptWorker, ref(jobQueue), ref(resultQueue), key);
         }
@@ -533,7 +531,7 @@ bool encryptor(const std::wstring& inputFile, const std::wstring& outputFile, co
         size_t totalBlocks = chunkIndex;
         jobQueue.setFinished();
 
-        thread writer(WriteWorker, ref(resultQueue), ref(fout), totalBlocks);
+        jthread writer(WriteWorker, ref(resultQueue), ref(fout), totalBlocks);
 
         for (auto& t : workers) t.join();
         resultQueue.setFinished();
@@ -574,7 +572,7 @@ bool decryptor(const std::wstring& inputFile, const std::wstring& outputFile, co
         unsigned int threadCount = thread::hardware_concurrency();
         if (threadCount == 0) threadCount = 4;
 
-        vector<thread> workers;
+        vector<jthread> workers;
         for (unsigned int i = 0; i < threadCount; ++i) {
             workers.emplace_back(DecryptWorker, ref(jobQueue), ref(resultQueue), key);
         }
@@ -606,7 +604,7 @@ bool decryptor(const std::wstring& inputFile, const std::wstring& outputFile, co
         size_t totalBlocks = chunkIndex;
         jobQueue.setFinished();
 
-        thread writer(WriteDecryptWorker_Stream, ref(resultQueue), ref(fout), totalBlocks);
+        jthread writer(WriteDecryptWorker_Stream, ref(resultQueue), ref(fout), totalBlocks);
 
         for (auto& t : workers) t.join();
         resultQueue.setFinished();

@@ -7,8 +7,6 @@ using std::cout;
 using std::cerr;
 using std::endl;
 
-static std::mutex m;
-
 // 创建包装函数，忽略 CloseCompressor 的返回值
 inline void static CloseCompressorWrapper(COMPRESSOR_HANDLE handle) {
     CloseCompressor(handle);  // 忽略返回值
@@ -122,11 +120,11 @@ void static CompressFile(const std::wstring& inputFileName, const std::wstring& 
     // 取消删除标记
     compressedFile.setDeleteOnClose(false);
 
-    // 输出结果
-    std::lock_guard<std::mutex> lock(m);
-	cout << "文件压缩完成: " << wstringToGbk(inputFileName) << '\n';
-    cout << "压缩后大小: " << compressedDataSize << '\n';
-    cout << "压缩时间(不包括I/O): " << timeDuration << " 秒" << endl;
+    // 输出结果：osyncstream 保证多线程写同一个流时整段输出不会交错
+    std::osyncstream out(std::cout);
+    out << "文件压缩完成: " << wstringToGbk(inputFileName) << '\n';
+    out << "压缩后大小: " << compressedDataSize << '\n';
+    out << "压缩时间(不包括I/O): " << timeDuration << " 秒" << std::endl;
 }
 
 bool compressor(const std::wstring &inputFile, const std::wstring &outputFile, const int& cmpAlgo) {

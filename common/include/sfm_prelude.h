@@ -35,6 +35,8 @@
 #include <queue>
 #include <mutex>
 #include <thread>
+#include <concepts>    // std::invocable
+#include <syncstream>  // std::osyncstream / wosyncstream
 #include <condition_variable>
 #include <chrono>
 #include <stdexcept>
