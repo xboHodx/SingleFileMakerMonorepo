@@ -20,7 +20,7 @@ Unpacker::~Unpacker()
 
 std::wstring Unpacker::sanitizePath(std::wstring path)
 {
-    if (!path.empty() && (path.back() == L'\\' || path.back() == L'/'))
+    if (path.ends_with(L'\\') || path.ends_with(L'/'))
         path.pop_back();
     return path;
 }
@@ -47,7 +47,7 @@ void Unpacker::unpack()
     // 读取文件数量
     uint32_t fileCount = 0;
     in.read(reinterpret_cast<char*>(&fileCount), sizeof(fileCount));
-	LOG(L"待解包文件数: " + std::to_wstring(fileCount) + L"\r\n");
+	LOG(std::format(L"待解包文件数: {}\r\n", fileCount));
 
     for (uint32_t i = 0; i < fileCount; ++i) {
         // 读取文件名长度
@@ -68,7 +68,7 @@ void Unpacker::unpack()
         fs::path outputPath = fs::path(outputFolderPath) / relativePath;
         fs::create_directories(outputPath.parent_path());
 
-		LOG(L"正在解包: " + relativePath + L" 大小: " + std::to_wstring(fileSize) + L"字节\r\n");
+		LOG(std::format(L"正在解包: {} 大小: {}字节\r\n", relativePath, fileSize));
 
         // 写入文件
         std::ofstream out(std::filesystem::path(outputPath), std::ios::binary);

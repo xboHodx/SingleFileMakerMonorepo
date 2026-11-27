@@ -118,11 +118,10 @@ void SFX::depackTheSingleFile()
 
 	// 计算哈希值
 	LOG(L"计算哈希值...\r\n");
-    unsigned int hashVal = crc32(decompressedFileName);
-    std::stringstream ss;
-	ss << std::hex << hashVal;
-    LOG(L"哈希值为: " + gbkToWstring(ss.str()) + L"\r\n");
-    if (ss.str() == hashStr){
+    const unsigned int hashVal = crc32(decompressedFileName);
+    const std::string hashHex = std::format("{:x}", hashVal);
+    LOG(L"哈希值为: " + gbkToWstring(hashHex) + L"\r\n");
+    if (hashHex == hashStr) {
 		LOG(L"哈希值匹配成功\r\n");
 	}
 	else {
@@ -135,7 +134,7 @@ void SFX::depackTheSingleFile()
     if (typeStr == "DIR"){
         wstring releasePath = ConfigParser::expandEnvWithS(configParser.getWstring("RUNTIME.RELEASEPATH"));
         if (releasePath == L"") releasePath = ConfigParser::expandEnvWithS(L"%temp%");
-        if (releasePath.back() == '\\') releasePath.pop_back();
+        if (releasePath.ends_with(L'\\')) releasePath.pop_back();
         wstring outputDir = releasePath + L"\\sfxtmp";
         LOG(outputDir + L"\r\n");
 
@@ -205,7 +204,7 @@ bool SFX::separateSelfToFiles(const std::wstring& configFileName, const std::wst
         while (begin != end) {
             auto it = std::search(begin, end, marker.begin(), marker.end());
             if (it == end) {
-                throw std::runtime_error("未找到正向第 " + std::to_string(i) + " 个分隔符");
+                throw std::runtime_error(std::format("未找到正向第 {} 个分隔符", i));
             }
 
             ++count;
@@ -216,7 +215,7 @@ bool SFX::separateSelfToFiles(const std::wstring& configFileName, const std::wst
             begin = it + marker.size();  // 继续向后查找
         }
 
-        throw std::runtime_error("未找到正向第 " + std::to_string(i) + " 个分隔符");
+        throw std::runtime_error(std::format("未找到正向第 {} 个分隔符", i));
     };
 
     try {
@@ -258,17 +257,17 @@ void SFX::readConfigAndHead(const wstring& configFileName, const wstring& merged
         std::istringstream iss(header);
         string token;
         while (iss >> token) {
-            if (token.find("TYPE:") == 0)
+            if (token.starts_with("TYPE:"))
                 typeStr = token.substr(5);
-            else if (token.find("NAME:") == 0)
+            else if (token.starts_with("NAME:"))
                 name = token.substr(5);
-            else if (token.find("HASH:") == 0)
+            else if (token.starts_with("HASH:"))
                 hashStr = token.substr(5);
-            else if (token.find("CHUNKS:") == 0)
+            else if (token.starts_with("CHUNKS:"))
                 chunkNum = stoi(token.substr(7));
-            else if (token.find("ENTRYT:") == 0)
+            else if (token.starts_with("ENTRYT:"))
 				encryptionType = stoi(token.substr(7));
-			else if (token.find("CMPALGO:") == 0)
+			else if (token.starts_with("CMPALGO:"))
 				cmpAlgo = stoi(token.substr(8));
         }
     }
@@ -299,7 +298,7 @@ void SFX::separateFileToChunks(const wstring & mergedFileName, std::vector<wstri
     LOG(L"分割压缩数据...\r\n");
 
     for (int i = 0; i < chunkNum; i++){
-        wstring compressedChunkName = outputFolder + L"chunk_" + std::to_wstring(i) + L".bin.cmp";
+        wstring compressedChunkName = outputFolder + std::format(L"chunk_{}.bin.cmp", i);
 		compressedChunkNames.push_back(compressedChunkName);
 
 		size_t markerPos = mergedContent.find(marker);

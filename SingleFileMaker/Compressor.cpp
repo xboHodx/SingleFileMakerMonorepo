@@ -64,7 +64,7 @@ void static CompressFile(const std::wstring& inputFileName, const std::wstring& 
     // 创建压缩器
     CompressorHandle compressor;
     if (!CreateCompressor(cmpAlgo, NULL, &compressor)) {
-        throw std::runtime_error("创建压缩器失败" + std::to_string(GetLastError()));
+        throw std::runtime_error(std::format("创建压缩器失败{}", GetLastError()));
     }
 
     // 查询压缩缓冲区大小
@@ -80,7 +80,7 @@ void static CompressFile(const std::wstring& inputFileName, const std::wstring& 
         &compressedBufferSize);
 
     if (!success && GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
-        throw std::runtime_error("计算压缩缓冲区大小失败" + std::to_string(GetLastError()));
+        throw std::runtime_error(std::format("计算压缩缓冲区大小失败{}", GetLastError()));
     }
 
     // 分配压缩缓冲区
@@ -98,7 +98,7 @@ void static CompressFile(const std::wstring& inputFileName, const std::wstring& 
         &compressedDataSize);
 
     if (!success) {
-        throw std::runtime_error("压缩数据失败" + std::to_string(GetLastError()));
+        throw std::runtime_error(std::format("压缩数据失败{}", GetLastError()));
     }
 
     auto endTime = GetTickCount64();
@@ -114,7 +114,7 @@ void static CompressFile(const std::wstring& inputFileName, const std::wstring& 
         NULL);
 
     if (!success || bytesWritten != compressedDataSize) {
-        throw std::runtime_error("写入压缩数据失败" + std::to_string(GetLastError()));
+        throw std::runtime_error(std::format("写入压缩数据失败{}", GetLastError()));
     }
 
     // 取消删除标记

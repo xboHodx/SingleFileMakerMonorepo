@@ -375,7 +375,7 @@ void WriteWorker(ThreadSafeQueue<EncryptResult>& outputQueue, ofstream& fout, si
             if (res.index == nextIndex) {
                 fout.write((char*)res.cipher.data(), res.cipher.size());
                 ++nextIndex;
-                while (cache.count(nextIndex)) {
+                while (cache.contains(nextIndex)) {
                     fout.write((char*)cache[nextIndex].data(), cache[nextIndex].size());
                     cache.erase(nextIndex);
                     ++nextIndex;
@@ -434,7 +434,7 @@ void WriteDecryptWorker_Stream(ThreadSafeQueue<DecryptResult>& outputQueue, ofst
                     fout.write((char*)res.plain.data(), res.plain.size());
                     ++nextIndex;
 
-                    while (cache.count(nextIndex)) {
+                    while (cache.contains(nextIndex)) {
                         if (nextIndex < totalBlocks - 1) {
                             fout.write((char*)cache[nextIndex].data(), cache[nextIndex].size());
                             cache.erase(nextIndex);

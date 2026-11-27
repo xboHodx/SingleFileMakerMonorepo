@@ -63,10 +63,8 @@ void SingleFileMaker::makeSingleFile()
 
 	// 计算待处理文件 CRC32 校验码（以16进制字符串形式存储）
 	LOG(L"正在计算文件校验和...\r\n");
-	unsigned int hashVal = crc32(archiveToProcess);
-	std::stringstream ss;
-	ss << std::hex << hashVal;
-	hashStr = ss.str();
+	const unsigned int hashVal = crc32(archiveToProcess);
+	hashStr = std::format("{:x}", hashVal);
 	LOG(L"文件校验和: " + gbkToWstring(hashStr) + L"\r\n");
 
 	// 切分
@@ -138,7 +136,7 @@ void SingleFileMaker::setVersionParams(const int& i, const wstring& wstr)
 		return;
 	}
 	versionParams[i] = wstr;
-	LOG(L"设置版本参数成功: 第" + std::to_wstring(i) + L"个参数 = " + wstr + L"\r\n");
+	LOG(std::format(L"设置版本参数成功: 第{}个参数 = {}\r\n", i, wstr));
 }
 
 /////////////
@@ -233,13 +231,12 @@ void SingleFileMaker::splitFile(const wstring& filename, vector<wstring>& chunkF
 	uint64_t baseChunkSize = fileSize / chunkNum;
 	uint64_t remainder = fileSize % chunkNum;
 
-	LOG((L"文件大小: " + std::to_wstring(fileSize) + L" 字节\r\n").data());
+	LOG(std::format(L"文件大小: {} 字节\r\n", fileSize));
 
 	for (int i = 0; i < chunkNum; i++) {
-		wstring s = L"1";
-		LOGRPL(L"分割进度: " + s + std::to_wstring(i * 100 / chunkNum) + L"%");
+		LOGRPL(std::format(L"分割进度: {}%", i * 100 / chunkNum));
 
-		wstring chunkName = L"chunk_" + std::to_wstring(i) + L".bin";
+		wstring chunkName = std::format(L"chunk_{}.bin", i);
 		chunkFiles.push_back(chunkName);
 		std::ofstream out(std::filesystem::path(chunkName), std::ios::binary);
 		if (!out){
@@ -381,7 +378,7 @@ void SingleFileMaker::spliceAllChunksAndFiles(
 
 		finalOut.write(chunkData.data(), chunkData.size());
 
-		std::cout << "\r合并进度: " << std::setw(3) << ((i + 1) * 100 / futures.size()) << "%" << std::flush;
+		std::cout << std::format("\r合并进度: {:>3}%", (i + 1) * 100 / futures.size()) << std::flush;
 	}
 	std::cout << std::endl;
 
@@ -451,7 +448,7 @@ void SingleFileMaker::spliceChunks(const std::vector<wstring>& chunkFiles, const
 
 		out.write(buffer.data(), buffer.size());
 
-		LOGRPL(L"合并进度: " + std::to_wstring(((i + 1) * 100 / chunkFiles.size())) + L"%");
+		LOGRPL(std::format(L"合并进度: {}%", (i + 1) * 100 / chunkFiles.size()));
 	}
 
 	out.close();

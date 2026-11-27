@@ -21,6 +21,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,4 +42,5 @@
 #include <chrono>
 #include <stdexcept>
 #include <cstring>
+#include <cctype>
 #include <cstdint>

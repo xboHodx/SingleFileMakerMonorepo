@@ -871,7 +871,7 @@ void ReplaceCurrentLogLine(const std::wstring& newText)
 // 获取控件文本
 std::wstring GetControlText(int controlId)
 {
-    if (g_Controls.count(controlId) == 0)
+    if (!g_Controls.contains(controlId))
         return L"";
 
     HWND hControl = g_Controls[controlId];

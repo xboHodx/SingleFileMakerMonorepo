@@ -16,7 +16,7 @@ Packer::~Packer(){
 
 wstring Packer::sanitizePath(wstring path) {
 	// 如果文件夹路径最后有\，则去掉
-	if (!path.empty() && (path.back() == L'\\' || path.back() == L'/'))
+	if (path.ends_with(L'\\') || path.ends_with(L'/'))
 		path.pop_back();
 	return path;
 } 
@@ -105,6 +105,9 @@ void Packer::EnumerateFiles(const wstring& directory, vector<FileEntry>& files) 
 			files.push_back(fe);
 		}
 	}
+
+	// 按相对路径排序: 目录遍历顺序依赖文件系统, 排序后同样的输入才每次生成同样的归档
+	std::ranges::sort(files, std::less{}, &FileEntry::relativePath);
 }
 	//// 构建搜索路径，例如 "C:\MyFolder\*\"
 	//wstring searchPath = baseDir + relativeDir + L"\\*";

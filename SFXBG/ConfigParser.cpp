@@ -194,7 +194,7 @@ std::string ConfigParser::getString(const std::string& key, std::string default_
 
 bool ConfigParser::getBool(const std::string& key, bool default_value) const {
     std::string val = get(key);
-    std::transform(val.begin(), val.end(), val.begin(), ::tolower);
+    std::ranges::transform(val, val.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (val == "1" || val == "true" || val == "yes") return true;
     if (val == "0" || val == "false" || val == "no") return false;
     return default_value;
@@ -432,7 +432,7 @@ bool ConfigParser::moveFileOrFolder(const std::wstring& rawSrc, const std::wstri
         size_t pos = src.find_last_of(L"\\/");
         std::wstring filename = (pos == std::wstring::npos) ? src : src.substr(pos + 1);
 
-        if (dest.back() != L'\\' && dest.back() != L'/') {
+        if (!dest.ends_with(L'\\') && !dest.ends_with(L'/')) {
             dest += L"\\";
         }
         dest += filename;
@@ -452,7 +452,7 @@ bool ConfigParser::removeDirectoryRecursive(const std::wstring& path) {
     HANDLE hFind = INVALID_HANDLE_VALUE;
 
     std::wstring searchPath = path;
-    if (searchPath.back() != L'\\' && searchPath.back() != L'/') {
+    if (!searchPath.ends_with(L'\\') && !searchPath.ends_with(L'/')) {
         searchPath += L"\\";
     }
     searchPath += L"*";
