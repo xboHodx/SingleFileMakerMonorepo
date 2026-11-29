@@ -10,6 +10,12 @@
 
 两个 exe 必须在同一目录：打包器运行时会读取同目录的 `SFXBG.exe` 并改写它的图标/版本信息。
 
+> **历史仓库**：本仓库由下面两个旧仓库合并而来，旧仓库均已**归档（只读）**，仅作历史参考：
+> - [xboHodx/SFXBG](https://github.com/xboHodx/SFXBG) —— 自解压 stub
+> - [xboHodx/SingleFileMaker](https://github.com/xboHodx/SingleFileMaker) —— 打包器
+>
+> 新代码、issue 与 PR 请一律提交到本仓库。
+
 ## 目录结构
 
 ```
@@ -21,8 +27,8 @@
 │   ├── toolchains/mingw-w64.cmake # Linux -> Windows 交叉编译工具链
 │   └── append_version_res.cmake   # 替代 merge.cmd 的二进制拼接
 ├── common/                        # ★ 两个子项目共用的代码（唯一一份）
-│   ├── include/{AES_128_ECB.h, ThreadPool.h, GbkAndWstring.h, LOG.h, sfm_prelude.h}
-│   └── src/{AES_128_ECB.cpp, ThreadPool.cpp, GbkAndWstring.cpp}
+│   ├── include/{AES_128_ECB.h, Binary.h, Crc32.h, ThreadPool.h, GbkAndWstring.h, LOG.h, sfm_prelude.h}
+│   └── src/{AES_128_ECB.cpp, Crc32.cpp, ThreadPool.cpp, GbkAndWstring.cpp}
 ├── SFXBG/                         # 自解压 stub 侧源码
 └── SingleFileMaker/               # 打包器侧源码（含 split.txt / version.res）
 ```
@@ -83,7 +89,8 @@ stub 会被拼进每个生成物，若在意体积可考虑把 `std::wcout/cerr`
 
 ## 与原两个仓库的差异
 
-1. 合并为一个仓库：`SFXBG/`、`SingleFileMaker/` 的源码从各自仓库的嵌套目录
+1. 合并为本仓库：[SFXBG](https://github.com/xboHodx/SFXBG) 与
+   [SingleFileMaker](https://github.com/xboHodx/SingleFileMaker) 的源码从各自仓库的嵌套目录
    （`SFXBG/SFXBG/`、`SingleFileMaker/SingleFileMaker/`）扁平化到目录根，
    公共代码上收到 `common/`。
 2. 删除 `.sln / .vcxproj / .vcxproj.filters / pch.cpp`，构建只保留 CMake。
