@@ -2,15 +2,11 @@
 #include <string>
 #include <windows.h>
 
-#define DEBUG 0
+// 调试日志开关: 用常量而不是 #define DEBUG, 避免和构建系统/第三方库的 DEBUG 宏冲突
+inline constexpr bool kLogDebug = false;
 
-#if DEBUG == 1
-#define LOGDEBUG(x) AppendToLog(x)
-#define LOGRPLDEBUG(x) ReplaceCurrentLogLine(x)
-#else
-#define LOGDEBUG(x)
-#define LOGRPLDEBUG(x)
-#endif
+#define LOGDEBUG(...) do { if constexpr (kLogDebug) AppendToLog(__VA_ARGS__); } while (0)
+#define LOGRPLDEBUG(...) do { if constexpr (kLogDebug) ReplaceCurrentLogLine(__VA_ARGS__); } while (0)
 
 #define LOG(x) AppendToLog(x)
 #define LOGRPL(x) ReplaceCurrentLogLine(x)

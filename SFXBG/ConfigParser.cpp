@@ -267,15 +267,16 @@ bool startFile(const std::wstring& rawInput) {
         return false;
     }
 
-    SHELLEXECUTEINFOW shExInfo = { 0 };
-    shExInfo.cbSize = sizeof(SHELLEXECUTEINFOW);
-    shExInfo.fMask = SEE_MASK_NOCLOSEPROCESS;
-    shExInfo.hwnd = nullptr;
-    shExInfo.lpVerb = runAsAdmin ? L"runas" : L"open";
-    shExInfo.lpFile = path.c_str();
-    shExInfo.lpParameters = params.empty() ? nullptr : params.c_str();
-    shExInfo.lpDirectory = nullptr;
-    shExInfo.nShow = silent ? SW_HIDE : SW_SHOWNORMAL;
+    SHELLEXECUTEINFOW shExInfo{
+        .cbSize = sizeof(SHELLEXECUTEINFOW),
+        .fMask = SEE_MASK_NOCLOSEPROCESS,
+        .hwnd = nullptr,
+        .lpVerb = runAsAdmin ? L"runas" : L"open",
+        .lpFile = path.c_str(),
+        .lpParameters = params.empty() ? nullptr : params.c_str(),
+        .lpDirectory = nullptr,
+        .nShow = silent ? SW_HIDE : SW_SHOWNORMAL,
+    };
 
     if (!ShellExecuteExW(&shExInfo)) {
         DWORD err = GetLastError();
@@ -338,17 +339,17 @@ bool ConfigParser::startFile(const std::wstring& rawInput) {
     std::wstring path = expandEnvWithS(pathWithEnv);
 
     // 准备 SHELLEXECUTEINFOW 结构体
-    SHELLEXECUTEINFOW shExInfo = { 0 };
-    shExInfo.cbSize = sizeof(SHELLEXECUTEINFOW);
-    shExInfo.fMask = SEE_MASK_NOCLOSEPROCESS;
-    shExInfo.hwnd = nullptr;
-    shExInfo.lpVerb = runAsAdmin ? L"runas" : L"open";
-    shExInfo.lpFile = path.c_str();
-
-    // 参数为空时传 nullptr，避免空字符串参数带来的潜在问题
-    shExInfo.lpParameters = params.empty() ? nullptr : params.c_str();
-    shExInfo.lpDirectory = nullptr;
-    shExInfo.nShow = silent ? SW_HIDE : SW_SHOWNORMAL;
+    SHELLEXECUTEINFOW shExInfo{
+        .cbSize = sizeof(SHELLEXECUTEINFOW),
+        .fMask = SEE_MASK_NOCLOSEPROCESS,
+        .hwnd = nullptr,
+        .lpVerb = runAsAdmin ? L"runas" : L"open",
+        .lpFile = path.c_str(),
+        // 参数为空时传 nullptr，避免空字符串参数带来的潜在问题
+        .lpParameters = params.empty() ? nullptr : params.c_str(),
+        .lpDirectory = nullptr,
+        .nShow = silent ? SW_HIDE : SW_SHOWNORMAL,
+    };
 
     if (!ShellExecuteExW(&shExInfo)) {
         DWORD err = GetLastError();
@@ -383,8 +384,7 @@ bool ConfigParser::killProcessByName(const std::wstring& rawFileName) {
         return false;
     }
 
-    PROCESSENTRY32W pe = { 0 };
-    pe.dwSize = sizeof(pe);
+    PROCESSENTRY32W pe{ .dwSize = sizeof(pe) };
 
     bool result = false;
     if (Process32FirstW(hSnapshot, &pe)) {
@@ -581,8 +581,7 @@ bool ConfigParser::isProcessRunning(const std::wstring& wexeName) {
         return false;
     }
 
-    PROCESSENTRY32 pe;
-    pe.dwSize = sizeof(PROCESSENTRY32);
+    PROCESSENTRY32 pe{ .dwSize = sizeof(PROCESSENTRY32) };
 
     if (Process32First(hSnapshot, &pe)) {
         do {

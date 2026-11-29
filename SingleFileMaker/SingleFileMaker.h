@@ -19,7 +19,6 @@ public:
 	static bool isFile(const wstring& input);
 	static wstring getBasename(const wstring& path);
 	static size_t getFileSize(const wstring& filename);
-	static unsigned int crc32(const std::wstring& filename);
 	void cleanupFile(const wstring& filename);
 
 	void makeSingleFile();

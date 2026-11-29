@@ -9,6 +9,7 @@
 #include "LOG.h"
 #include "ChangeIco.h"
 #include "ChangeVersion.h"
+#include "Crc32.h"
 
 namespace fs = std::filesystem;
 using std::string;
@@ -63,7 +64,7 @@ void SingleFileMaker::makeSingleFile()
 
 	// 计算待处理文件 CRC32 校验码（以16进制字符串形式存储）
 	LOG(L"正在计算文件校验和...\r\n");
-	const unsigned int hashVal = crc32(archiveToProcess);
+	const unsigned int hashVal = sfm::crc32File(archiveToProcess);
 	hashStr = std::format("{:x}", hashVal);
 	LOG(L"文件校验和: " + gbkToWstring(hashStr) + L"\r\n");
 
@@ -131,7 +132,7 @@ void SingleFileMaker::setIcoPath(const wstring& path)
 
 void SingleFileMaker::setVersionParams(const int& i, const wstring& wstr)
 {
-	if (i < 0 || i >= versionParams.size()) {
+	if (i < 0 || std::cmp_greater_equal(i, versionParams.size())) {
 		LOG(L"版本参数索引越界\r\n");
 		return;
 	}
@@ -180,39 +181,6 @@ void SingleFileMaker::cleanupFile(const wstring& filename) {
 }
 
 /////////////
-// 校验模块 //
-/////////////
-
-// CRC32 算法实现（简单版本，用于校验）
-unsigned int SingleFileMaker::crc32(const std::wstring& filename) {
-	std::ifstream file(std::filesystem::path(filename), std::ios::binary);
-	if (!file)
-		return 0;
-	unsigned int crc = 0xFFFFFFFF;
-	unsigned int table[256];
-	// 构建 CRC32 表
-	for (unsigned int i = 0; i < 256; i++) {
-		unsigned int c = i;
-		for (int j = 0; j < 8; j++) {
-			if (c & 1)
-				c = 0xEDB88320L ^ (c >> 1);
-			else
-				c = c >> 1;
-		}
-		table[i] = c;
-	}
-
-	char buffer[4096];
-	while (file.read(buffer, sizeof(buffer)) || file.gcount()) { // gcount()返回上一次 read()、getline() 或 get() 等读取操作 实际读取的字节数
-		const size_t count = file.gcount();
-		for (size_t i = 0; i < count; i++) {
-			crc = table[(crc ^ static_cast<unsigned char>(buffer[i])) & 0xFF] ^ (crc >> 8);
-		}
-	}
-	return crc ^ 0xFFFFFFFF;
-}
-
-/////////////
 // 切分模块 //
 /////////////
 
@@ -243,7 +211,7 @@ void SingleFileMaker::splitFile(const wstring& filename, vector<wstring>& chunkF
 			LOG((L"无法创建块文件: " + chunkName + L"\r\n").data());
 		}
 		// 前 remainder 个块多读一个字节
-		size_t currentChunkSize = baseChunkSize + (i < remainder ? 1 : 0);
+		size_t currentChunkSize = baseChunkSize + (std::cmp_less(i, remainder) ? 1 : 0);
 		vector<char> buffer(currentChunkSize);
 		in.read(buffer.data(), currentChunkSize);
 		out.write(buffer.data(), in.gcount());

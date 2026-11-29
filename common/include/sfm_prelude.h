@@ -29,6 +29,9 @@
 #include <memory>
 #include <optional>
 #include <array>
+#include <span>
+#include <bit>
+#include <utility>     // std::cmp_less / std::cmp_greater_equal
 #include <algorithm>
 #include <filesystem>
 #include <functional>

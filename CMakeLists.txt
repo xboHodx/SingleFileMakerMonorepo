@@ -30,6 +30,7 @@ set(SFM_WIN_LIBS cabinet comctl32 ole32 shell32 shlwapi uuid)
 # ------------------------------ 公共静态库 ----------------------------------
 add_library(sfm_common STATIC
     common/src/AES_128_ECB.cpp     # encryptor + decryptor, 两个 exe 共用同一份实现
+    common/src/Crc32.cpp           # 编译期生成的 CRC32 表 + 文件校验
     common/src/ThreadPool.cpp
     common/src/GbkAndWstring.cpp
 )

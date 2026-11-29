@@ -3,6 +3,7 @@
 
 #include "LOG.h"
 #include "GbkAndWstring.h"
+#include "Binary.h"
 
 namespace fs = std::filesystem;
 
@@ -36,23 +37,22 @@ void Unpacker::unpack()
         return;
     }
 
-    // 读取魔数
-    char marker[14];
-    in.read(marker, 14);
-    if (memcmp(marker, MARKER_TAR, 14) != 0) {
+    // 读取魔数 (14 字节, 不含结尾 '\0')
+    constexpr std::string_view kMarker = MARKER_TAR;
+    std::array<char, kMarker.size()> marker{};
+    in.read(marker.data(), static_cast<std::streamsize>(marker.size()));
+    if (memcmp(marker.data(), kMarker.data(), marker.size()) != 0) {
         LOG(L"打包文件格式错误！魔数不匹配！\r\n");
         return; 
     }
 
     // 读取文件数量
-    uint32_t fileCount = 0;
-    in.read(reinterpret_cast<char*>(&fileCount), sizeof(fileCount));
+    const uint32_t fileCount = sfm::readLittle<uint32_t>(in);
 	LOG(std::format(L"待解包文件数: {}\r\n", fileCount));
 
     for (uint32_t i = 0; i < fileCount; ++i) {
         // 读取文件名长度
-        uint32_t nameLen = 0;
-        in.read(reinterpret_cast<char*>(&nameLen), sizeof(nameLen));
+        const uint32_t nameLen = sfm::readLittle<uint32_t>(in);
 
         // 读取文件名
         std::vector<char> nameBuf(nameLen);
@@ -61,8 +61,7 @@ void Unpacker::unpack()
         std::wstring relativePath = gbkToWstring(relativePathUTF8);
 
         // 读取文件大小
-        uint64_t fileSize = 0;
-        in.read(reinterpret_cast<char*>(&fileSize), sizeof(fileSize));
+        const uint64_t fileSize = sfm::readLittle<uint64_t>(in);
 
         // 生成输出路径
         fs::path outputPath = fs::path(outputFolderPath) / relativePath;

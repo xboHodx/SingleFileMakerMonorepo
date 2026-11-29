@@ -14,9 +14,7 @@ public:
 	SFX();
 	~SFX();
 
-	static unsigned int crc32(const wstring& filename);
 	void cleanupFile(const std::wstring& filename);
-
 	void depackTheSingleFile();
 	bool separateSelfToFiles(const std::wstring& configFileName, const std::wstring& outputFileName);
 	void readConfigAndHead(const wstring& configFileName, const wstring& mergedFileName);

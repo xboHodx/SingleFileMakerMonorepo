@@ -2,6 +2,7 @@
 #include "Packer.h"
 #include "GbkAndWstring.h"
 #include "LOG.h"
+#include "Binary.h"
 
 namespace fs = std::filesystem;
 
@@ -22,9 +23,11 @@ wstring Packer::sanitizePath(wstring path) {
 } 
 
 void Packer::writeHeader(std::ofstream& out, uint32_t fileCount) {
-	// 写入固定魔数，便于以后识别格式 // 写14是为了跳过'\0'，因为写入的字符串是以'\0'结尾的
-	out.write(MARKER_TAR, 14);
-	out.write(reinterpret_cast<char*>(&fileCount), sizeof(fileCount));
+	// 写入固定魔数，便于以后识别格式 // 14 字节, 不含结尾 '\0'
+	constexpr std::string_view marker = MARKER_TAR;
+	static_assert(marker.size() == 14);
+	out.write(marker.data(), static_cast<std::streamsize>(marker.size()));
+	sfm::writeLittle(out, fileCount);
 }
 
 void Packer::writeFileEntry(std::ofstream& out, const FileEntry& file)
@@ -33,7 +36,7 @@ void Packer::writeFileEntry(std::ofstream& out, const FileEntry& file)
 
 	// 写入文件相对路径(含名)长度和相对路径(含名)
 	uint32_t nameLen = static_cast<uint32_t>(relativePathUTF8.size());
-	out.write(reinterpret_cast<char*>(&nameLen), sizeof(nameLen));
+	sfm::writeLittle(out, nameLen);
 	out.write(relativePathUTF8.c_str(), nameLen);
 
 	// 打开文件读取数据
@@ -48,7 +51,7 @@ void Packer::writeFileEntry(std::ofstream& out, const FileEntry& file)
 	uint64_t fileSize = static_cast<uint64_t>(in.tellg());
 	in.seekg(0, std::ios::beg);
 	// 写入文件大小(8字节)
-	out.write(reinterpret_cast<char*>(&fileSize), sizeof(fileSize));
+	sfm::writeLittle(out, fileSize);
 
 	// 以4096字节位缓冲区读取并写入文件数据
 	constexpr size_t bufferSize = 4096;

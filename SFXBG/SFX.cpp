@@ -8,6 +8,7 @@
 #include "GbkAndWstring.h"
 #include "Unpacker.h"
 #include "AES_128_ECB.h"
+#include "Crc32.h"
 
 using std::cout;
 using std::endl;
@@ -24,37 +25,6 @@ SFX::~SFX()
 }
 
 ///////////
-
-unsigned int SFX::crc32(const wstring& filename)
-{
-    std::ifstream file(std::filesystem::path(filename), std::ios::binary);
-    if (!file)
-        return 0;
-    unsigned int crc = 0xFFFFFFFF;
-    unsigned int table[256];
-    // 构建 CRC32 表
-    for (unsigned int i = 0; i < 256; i++) {
-        unsigned int c = i;
-        for (int j = 0; j < 8; j++) {
-            if (c & 1)
-                c = 0xEDB88320L ^ (c >> 1);
-            else
-                c = c >> 1;
-        }
-        table[i] = c;
-    }
-
-    char buffer[4096];
-    while (file.read(buffer, sizeof(buffer)) || file.gcount()) { // gcount()返回上一次 read()、getline() 或 get() 等读取操作 实际读取的字节数
-        const size_t count = file.gcount();
-        for (size_t i = 0; i < count; i++) {
-            crc = table[(crc ^ static_cast<unsigned char>(buffer[i])) & 0xFF] ^ (crc >> 8);
-        }
-    }
-    return crc ^ 0xFFFFFFFF;
-}
-
-////////////
 
 void SFX::cleanupFile(const std::wstring& filename)
 {
@@ -118,7 +88,7 @@ void SFX::depackTheSingleFile()
 
 	// 计算哈希值
 	LOG(L"计算哈希值...\r\n");
-    const unsigned int hashVal = crc32(decompressedFileName);
+    const unsigned int hashVal = sfm::crc32File(decompressedFileName);
     const std::string hashHex = std::format("{:x}", hashVal);
     LOG(L"哈希值为: " + gbkToWstring(hashHex) + L"\r\n");
     if (hashHex == hashStr) {

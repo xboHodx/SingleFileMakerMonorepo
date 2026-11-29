@@ -43,20 +43,22 @@ int CALLBACK wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     _In_ LPWSTR lpCmdLine, _In_ int nCmdShow)
 {
     // 初始化通用控件
-    INITCOMMONCONTROLSEX icc;
-    icc.dwSize = sizeof(INITCOMMONCONTROLSEX);
-    icc.dwICC = ICC_TAB_CLASSES | ICC_WIN95_CLASSES;
+    INITCOMMONCONTROLSEX icc{
+        .dwSize = sizeof(INITCOMMONCONTROLSEX),
+        .dwICC = ICC_TAB_CLASSES | ICC_WIN95_CLASSES,
+    };
     InitCommonControlsEx(&icc);
 
     // 注册窗口类
-    WNDCLASSEX wc = { 0 };
-    wc.cbSize = sizeof(WNDCLASSEX);
-    wc.style = CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc = WindowProc;
-    wc.hInstance = hInstance;
-    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-    wc.lpszClassName = L"ConfigGeneratorClass";
+    WNDCLASSEX wc{
+        .cbSize = sizeof(WNDCLASSEX),
+        .style = CS_HREDRAW | CS_VREDRAW,
+        .lpfnWndProc = WindowProc,
+        .hInstance = hInstance,
+        .hCursor = LoadCursor(NULL, IDC_ARROW),
+        .hbrBackground = (HBRUSH)(COLOR_WINDOW + 1),
+        .lpszClassName = L"ConfigGeneratorClass",
+    };
 
     if (!RegisterClassEx(&wc))
     {
@@ -91,7 +93,7 @@ int CALLBACK wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     UpdateWindow(hwnd);
 
     // 消息循环
-    MSG msg = { 0 };
+    MSG msg{};
     while (GetMessage(&msg, NULL, 0, 0))
     {
         TranslateMessage(&msg);
@@ -471,8 +473,7 @@ void InitializeTabControl(HWND hwnd)
         10, 10, 780, 500,
         hwnd, (HMENU)ID_TAB_CONTROL, GetModuleHandle(NULL), NULL);
 
-    TCITEM tie;
-    tie.mask = TCIF_TEXT;
+    TCITEM tie{ .mask = TCIF_TEXT };
 
     // 添加主标签页
     tie.pszText = (LPWSTR)L"单文件制作";
@@ -491,23 +492,25 @@ void CreateTabPages(HWND hwnd)
     TabCtrl_AdjustRect(g_hTabCtrl, FALSE, &rc);
 
     // 注册单文件制作页面的窗口类
-    WNDCLASSEX wcSingle = { 0 };
-    wcSingle.cbSize = sizeof(WNDCLASSEX);
-    wcSingle.lpfnWndProc = SingleFilePageProc;
-    wcSingle.hInstance = GetModuleHandle(NULL);
-    wcSingle.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wcSingle.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-    wcSingle.lpszClassName = L"SingleFilePageClass";
+    WNDCLASSEX wcSingle{
+        .cbSize = sizeof(WNDCLASSEX),
+        .lpfnWndProc = SingleFilePageProc,
+        .hInstance = GetModuleHandle(NULL),
+        .hCursor = LoadCursor(NULL, IDC_ARROW),
+        .hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1),
+        .lpszClassName = L"SingleFilePageClass",
+    };
     RegisterClassEx(&wcSingle);
 
     // 注册配置文件生成器页面的窗口类
-    WNDCLASSEX wcConfig = { 0 };
-    wcConfig.cbSize = sizeof(WNDCLASSEX);
-    wcConfig.lpfnWndProc = ConfigPageProc;
-    wcConfig.hInstance = GetModuleHandle(NULL);
-    wcConfig.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wcConfig.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-    wcConfig.lpszClassName = L"ConfigPageClass";
+    WNDCLASSEX wcConfig{
+        .cbSize = sizeof(WNDCLASSEX),
+        .lpfnWndProc = ConfigPageProc,
+        .hInstance = GetModuleHandle(NULL),
+        .hCursor = LoadCursor(NULL, IDC_ARROW),
+        .hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1),
+        .lpszClassName = L"ConfigPageClass",
+    };
     RegisterClassEx(&wcConfig);
 
     // 创建"单文件制作"页面内容
@@ -532,8 +535,7 @@ void CreateTabPages(HWND hwnd)
         g_hConfigPage, (HMENU)ID_CONFIG_TAB_CONTROL, GetModuleHandle(NULL), NULL);
 
     // 添加配置文件生成器的子标签页
-    TCITEM configTie;
-    configTie.mask = TCIF_TEXT;
+    TCITEM configTie{ .mask = TCIF_TEXT };
 
     configTie.pszText = (LPWSTR)L"预执行";
     TabCtrl_InsertItem(g_hConfigTabCtrl, 0, &configTie);

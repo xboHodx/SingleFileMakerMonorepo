@@ -23,11 +23,12 @@ std::wstring ShowInputDialog(HWND parentWnd);
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     constexpr wchar_t CLASS_NAME[] = L"LogWindow";
 
-    WNDCLASSW wc = {};
-    wc.lpfnWndProc = WindowProc;
-    wc.hInstance = hInstance;
-    wc.lpszClassName = CLASS_NAME;
-    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    WNDCLASSW wc{
+        .lpfnWndProc = WindowProc,
+        .hInstance = hInstance,
+        .hbrBackground = (HBRUSH)(COLOR_WINDOW + 1),
+        .lpszClassName = CLASS_NAME,
+    };
     RegisterClassW(&wc);
 
     HWND hwnd = CreateWindowExW(
@@ -46,7 +47,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow) {
     SFX sfx;
     sfx.depackTheSingleFile();
 
-    MSG msg;
+    MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
@@ -144,11 +145,12 @@ std::wstring ShowInputDialog(HWND parentWnd) {
 
     static bool registered = false;
     if (!registered) {
-        WNDCLASSW wc = {};
-        wc.lpfnWndProc = InputDialogProc;
-        wc.hInstance = GetModuleHandleW(nullptr);
-        wc.lpszClassName = INPUT_CLASS_NAME;
-        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+        WNDCLASSW wc{
+            .lpfnWndProc = InputDialogProc,
+            .hInstance = GetModuleHandleW(nullptr),
+            .hbrBackground = (HBRUSH)(COLOR_WINDOW + 1),
+            .lpszClassName = INPUT_CLASS_NAME,
+        };
         RegisterClassW(&wc);
         registered = true;
     }
@@ -169,7 +171,7 @@ std::wstring ShowInputDialog(HWND parentWnd) {
     ShowWindow(hDlg, SW_SHOW);
     UpdateWindow(hDlg);
 
-    MSG msg;
+    MSG msg{};
     while (IsWindow(hDlg) && GetMessageW(&msg, nullptr, 0, 0)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
