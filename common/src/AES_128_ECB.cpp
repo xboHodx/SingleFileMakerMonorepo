@@ -260,6 +260,219 @@ void InvCipher(const unsigned char* input, unsigned char* output, const unsigned
     }
 }
 
+// ---------------------------------------------------------------------------
+// AES-NI 硬件加速
+// 运行时用 CPUID 判断: 有 AES-NI 就一次并行处理 8 个块, 没有就退回上面的标量实现。
+// 用函数级 target("aes") 而不是全局 -maes: 未开启该指令集的构建也能编译通过,
+// 只是在没有 AES-NI 的机器上永远不会执行到这些函数。
+// ---------------------------------------------------------------------------
+#if defined(__GNUC__) || defined(_MSC_VER)
+#  if defined(_MSC_VER)
+#    include <intrin.h>
+#    define SFM_AESNI_TARGET
+#  else
+#    define SFM_AESNI_TARGET __attribute__((target("aes"))) // 只对被该属性修饰的函数启用 x86 的 AES-NI 指令集扩展（相当于只给单个函数加上 -maes 编译选项）
+#  endif
+#  include <wmmintrin.h>
+
+namespace aesni {
+
+// CPUID.1:ECX[25] = AES-NI
+inline bool available() noexcept {
+#  if defined(_MSC_VER)
+    int regs[4] = {};
+    __cpuid(regs, 1);
+    return (regs[2] & (1 << 25)) != 0;
+#  else
+    return __builtin_cpu_supports("aes") != 0;
+#  endif
+}
+
+struct RoundKeys {
+    __m128i enc[11];
+    __m128i dec[11];
+};
+
+SFM_AESNI_TARGET
+inline __m128i expandStep(__m128i key, __m128i assist) noexcept {
+    assist = _mm_shuffle_epi32(assist, _MM_SHUFFLE(3, 3, 3, 3));
+    key = _mm_xor_si128(key, _mm_slli_si128(key, 4));
+    key = _mm_xor_si128(key, _mm_slli_si128(key, 4));
+    key = _mm_xor_si128(key, _mm_slli_si128(key, 4));
+    return _mm_xor_si128(key, assist);
+}
+
+SFM_AESNI_TARGET
+inline RoundKeys expandRoundKeys(const unsigned char* key) noexcept {
+    RoundKeys rk{};
+    rk.enc[0] = _mm_loadu_si128(reinterpret_cast<const __m128i*>(key));
+    rk.enc[1] = expandStep(rk.enc[0], _mm_aeskeygenassist_si128(rk.enc[0], 0x01));
+    rk.enc[2] = expandStep(rk.enc[1], _mm_aeskeygenassist_si128(rk.enc[1], 0x02));
+    rk.enc[3] = expandStep(rk.enc[2], _mm_aeskeygenassist_si128(rk.enc[2], 0x04));
+    rk.enc[4] = expandStep(rk.enc[3], _mm_aeskeygenassist_si128(rk.enc[3], 0x08));
+    rk.enc[5] = expandStep(rk.enc[4], _mm_aeskeygenassist_si128(rk.enc[4], 0x10));
+    rk.enc[6] = expandStep(rk.enc[5], _mm_aeskeygenassist_si128(rk.enc[5], 0x20));
+    rk.enc[7] = expandStep(rk.enc[6], _mm_aeskeygenassist_si128(rk.enc[6], 0x40));
+    rk.enc[8] = expandStep(rk.enc[7], _mm_aeskeygenassist_si128(rk.enc[7], 0x80));
+    rk.enc[9] = expandStep(rk.enc[8], _mm_aeskeygenassist_si128(rk.enc[8], 0x1B));
+    rk.enc[10] = expandStep(rk.enc[9], _mm_aeskeygenassist_si128(rk.enc[9], 0x36));
+
+    // 等价逆密码: 轮密钥反序, 中间 9 轮先做 InvMixColumns (aesimc)
+    rk.dec[0] = rk.enc[10];
+    for (int i = 1; i <= 9; ++i)
+        rk.dec[i] = _mm_aesimc_si128(rk.enc[10 - i]);
+    rk.dec[10] = rk.enc[0];
+    return rk;
+}
+
+// 一次并行 8 个块, 让 AESENC 的流水线吃满; 尾部不足 8 块用单块路径
+SFM_AESNI_TARGET
+inline void encryptBlocks(const RoundKeys& rk, const unsigned char* in,
+                          unsigned char* out, std::size_t blocks) noexcept {
+    const auto* src = reinterpret_cast<const __m128i*>(in);
+    auto* dst = reinterpret_cast<__m128i*>(out);
+
+    std::size_t i = 0;
+    for (; i + 8 <= blocks; i += 8) {
+        __m128i b0 = _mm_loadu_si128(src + i + 0);
+        __m128i b1 = _mm_loadu_si128(src + i + 1);
+        __m128i b2 = _mm_loadu_si128(src + i + 2);
+        __m128i b3 = _mm_loadu_si128(src + i + 3);
+        __m128i b4 = _mm_loadu_si128(src + i + 4);
+        __m128i b5 = _mm_loadu_si128(src + i + 5);
+        __m128i b6 = _mm_loadu_si128(src + i + 6);
+        __m128i b7 = _mm_loadu_si128(src + i + 7);
+
+        b0 = _mm_xor_si128(b0, rk.enc[0]);
+        b1 = _mm_xor_si128(b1, rk.enc[0]);
+        b2 = _mm_xor_si128(b2, rk.enc[0]);
+        b3 = _mm_xor_si128(b3, rk.enc[0]);
+        b4 = _mm_xor_si128(b4, rk.enc[0]);
+        b5 = _mm_xor_si128(b5, rk.enc[0]);
+        b6 = _mm_xor_si128(b6, rk.enc[0]);
+        b7 = _mm_xor_si128(b7, rk.enc[0]);
+
+        for (int r = 1; r <= 9; ++r) {
+            b0 = _mm_aesenc_si128(b0, rk.enc[r]);
+            b1 = _mm_aesenc_si128(b1, rk.enc[r]);
+            b2 = _mm_aesenc_si128(b2, rk.enc[r]);
+            b3 = _mm_aesenc_si128(b3, rk.enc[r]);
+            b4 = _mm_aesenc_si128(b4, rk.enc[r]);
+            b5 = _mm_aesenc_si128(b5, rk.enc[r]);
+            b6 = _mm_aesenc_si128(b6, rk.enc[r]);
+            b7 = _mm_aesenc_si128(b7, rk.enc[r]);
+        }
+
+        b0 = _mm_aesenclast_si128(b0, rk.enc[10]);
+        b1 = _mm_aesenclast_si128(b1, rk.enc[10]);
+        b2 = _mm_aesenclast_si128(b2, rk.enc[10]);
+        b3 = _mm_aesenclast_si128(b3, rk.enc[10]);
+        b4 = _mm_aesenclast_si128(b4, rk.enc[10]);
+        b5 = _mm_aesenclast_si128(b5, rk.enc[10]);
+        b6 = _mm_aesenclast_si128(b6, rk.enc[10]);
+        b7 = _mm_aesenclast_si128(b7, rk.enc[10]);
+
+        _mm_storeu_si128(dst + i + 0, b0);
+        _mm_storeu_si128(dst + i + 1, b1);
+        _mm_storeu_si128(dst + i + 2, b2);
+        _mm_storeu_si128(dst + i + 3, b3);
+        _mm_storeu_si128(dst + i + 4, b4);
+        _mm_storeu_si128(dst + i + 5, b5);
+        _mm_storeu_si128(dst + i + 6, b6);
+        _mm_storeu_si128(dst + i + 7, b7);
+    }
+
+    for (; i < blocks; ++i) {
+        __m128i b = _mm_loadu_si128(src + i);
+        b = _mm_xor_si128(b, rk.enc[0]);
+        for (int r = 1; r <= 9; ++r)
+            b = _mm_aesenc_si128(b, rk.enc[r]);
+        b = _mm_aesenclast_si128(b, rk.enc[10]);
+        _mm_storeu_si128(dst + i, b);
+    }
+}
+
+SFM_AESNI_TARGET
+inline void decryptBlocks(const RoundKeys& rk, const unsigned char* in,
+                          unsigned char* out, std::size_t blocks) noexcept {
+    const auto* src = reinterpret_cast<const __m128i*>(in);
+    auto* dst = reinterpret_cast<__m128i*>(out);
+
+    std::size_t i = 0;
+    for (; i + 8 <= blocks; i += 8) {
+        __m128i b0 = _mm_loadu_si128(src + i + 0);
+        __m128i b1 = _mm_loadu_si128(src + i + 1);
+        __m128i b2 = _mm_loadu_si128(src + i + 2);
+        __m128i b3 = _mm_loadu_si128(src + i + 3);
+        __m128i b4 = _mm_loadu_si128(src + i + 4);
+        __m128i b5 = _mm_loadu_si128(src + i + 5);
+        __m128i b6 = _mm_loadu_si128(src + i + 6);
+        __m128i b7 = _mm_loadu_si128(src + i + 7);
+
+        b0 = _mm_xor_si128(b0, rk.dec[0]);
+        b1 = _mm_xor_si128(b1, rk.dec[0]);
+        b2 = _mm_xor_si128(b2, rk.dec[0]);
+        b3 = _mm_xor_si128(b3, rk.dec[0]);
+        b4 = _mm_xor_si128(b4, rk.dec[0]);
+        b5 = _mm_xor_si128(b5, rk.dec[0]);
+        b6 = _mm_xor_si128(b6, rk.dec[0]);
+        b7 = _mm_xor_si128(b7, rk.dec[0]);
+
+        for (int r = 1; r <= 9; ++r) {
+            b0 = _mm_aesdec_si128(b0, rk.dec[r]);
+            b1 = _mm_aesdec_si128(b1, rk.dec[r]);
+            b2 = _mm_aesdec_si128(b2, rk.dec[r]);
+            b3 = _mm_aesdec_si128(b3, rk.dec[r]);
+            b4 = _mm_aesdec_si128(b4, rk.dec[r]);
+            b5 = _mm_aesdec_si128(b5, rk.dec[r]);
+            b6 = _mm_aesdec_si128(b6, rk.dec[r]);
+            b7 = _mm_aesdec_si128(b7, rk.dec[r]);
+        }
+
+        b0 = _mm_aesdeclast_si128(b0, rk.dec[10]);
+        b1 = _mm_aesdeclast_si128(b1, rk.dec[10]);
+        b2 = _mm_aesdeclast_si128(b2, rk.dec[10]);
+        b3 = _mm_aesdeclast_si128(b3, rk.dec[10]);
+        b4 = _mm_aesdeclast_si128(b4, rk.dec[10]);
+        b5 = _mm_aesdeclast_si128(b5, rk.dec[10]);
+        b6 = _mm_aesdeclast_si128(b6, rk.dec[10]);
+        b7 = _mm_aesdeclast_si128(b7, rk.dec[10]);
+
+        _mm_storeu_si128(dst + i + 0, b0);
+        _mm_storeu_si128(dst + i + 1, b1);
+        _mm_storeu_si128(dst + i + 2, b2);
+        _mm_storeu_si128(dst + i + 3, b3);
+        _mm_storeu_si128(dst + i + 4, b4);
+        _mm_storeu_si128(dst + i + 5, b5);
+        _mm_storeu_si128(dst + i + 6, b6);
+        _mm_storeu_si128(dst + i + 7, b7);
+    }
+
+    for (; i < blocks; ++i) {
+        __m128i b = _mm_loadu_si128(src + i);
+        b = _mm_xor_si128(b, rk.dec[0]);
+        for (int r = 1; r <= 9; ++r)
+            b = _mm_aesdec_si128(b, rk.dec[r]);
+        b = _mm_aesdeclast_si128(b, rk.dec[10]);
+        _mm_storeu_si128(dst + i, b);
+    }
+}
+
+} // namespace aesni
+
+#else
+
+// 既不是 GCC 也不是 MSVC: 只保留标量实现
+namespace aesni {
+struct RoundKeys {};
+inline bool available() noexcept { return false; }
+inline RoundKeys expandRoundKeys(const unsigned char*) noexcept { return {}; }
+inline void encryptBlocks(const RoundKeys&, const unsigned char*, unsigned char*, std::size_t) noexcept {}
+inline void decryptBlocks(const RoundKeys&, const unsigned char*, unsigned char*, std::size_t) noexcept {}
+} // namespace aesni
+
+#endif
+
 // PKCS7填充
 void PKCS7Pad(vector<unsigned char>& data) {
     size_t pad_len = AES_BLOCK_SIZE - (data.size() % AES_BLOCK_SIZE);
@@ -338,8 +551,13 @@ struct EncryptResult {
 // 多线程加密函数
 void EncryptWorker(ThreadSafeQueue<EncryptJob>& inputQueue, ThreadSafeQueue<EncryptResult>& outputQueue,
     const unsigned char* key) {
-    unsigned char roundKeys[176];
-    KeyExpansion(key, roundKeys);
+    const bool useNi = aesni::available();
+    aesni::RoundKeys niKeys{};
+    unsigned char roundKeys[176] = {};
+    if (useNi)
+        niKeys = aesni::expandRoundKeys(key);
+    else
+        KeyExpansion(key, roundKeys);
 
     EncryptJob job;
     while (inputQueue.pop(job)) {
@@ -348,8 +566,13 @@ void EncryptWorker(ThreadSafeQueue<EncryptJob>& inputQueue, ThreadSafeQueue<Encr
 
         vector<unsigned char> cipher(data.size());
 
-        for (size_t i = 0; i < blocks; ++i) {
-            Cipher(&data[i * AES_BLOCK_SIZE], &cipher[i * AES_BLOCK_SIZE], roundKeys);
+        if (useNi) {
+            aesni::encryptBlocks(niKeys, data.data(), cipher.data(), blocks);
+        }
+        else {
+            for (size_t i = 0; i < blocks; ++i) {
+                Cipher(&data[i * AES_BLOCK_SIZE], &cipher[i * AES_BLOCK_SIZE], roundKeys);
+            }
         }
         outputQueue.push(EncryptResult{ job.index, move(cipher) });
     }
@@ -394,8 +617,13 @@ struct DecryptResult {
 // 多线程解密函数
 void DecryptWorker(ThreadSafeQueue<DecryptJob>& inputQueue, ThreadSafeQueue<DecryptResult>& outputQueue,
     const unsigned char* key) {
-    unsigned char roundKeys[176];
-    KeyExpansion(key, roundKeys);
+    const bool useNi = aesni::available();
+    aesni::RoundKeys niKeys{};
+    unsigned char roundKeys[176] = {};
+    if (useNi)
+        niKeys = aesni::expandRoundKeys(key);
+    else
+        KeyExpansion(key, roundKeys);
 
     DecryptJob job;
     while (inputQueue.pop(job)) {
@@ -404,8 +632,13 @@ void DecryptWorker(ThreadSafeQueue<DecryptJob>& inputQueue, ThreadSafeQueue<Decr
 
         vector<unsigned char> plain(cipherData.size());
 
-        for (size_t i = 0; i < blocks; ++i) {
-            InvCipher(&cipherData[i * AES_BLOCK_SIZE], &plain[i * AES_BLOCK_SIZE], roundKeys);
+        if (useNi) {
+            aesni::decryptBlocks(niKeys, cipherData.data(), plain.data(), blocks);
+        }
+        else {
+            for (size_t i = 0; i < blocks; ++i) {
+                InvCipher(&cipherData[i * AES_BLOCK_SIZE], &plain[i * AES_BLOCK_SIZE], roundKeys);
+            }
         }
         outputQueue.push(DecryptResult{ job.index, move(plain) });
     }
